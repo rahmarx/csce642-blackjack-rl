@@ -1,0 +1,302 @@
+[
+  {
+    "episode": 10000,
+    "avg_return": -0.0746,
+    "win_rate": 0.4224,
+    "basic_strategy_agreement": 0.7928571428571428
+  },
+  {
+    "episode": 20000,
+    "avg_return": -0.072,
+    "win_rate": 0.4232,
+    "basic_strategy_agreement": 0.8428571428571429
+  },
+  {
+    "episode": 30000,
+    "avg_return": -0.0926,
+    "win_rate": 0.4168,
+    "basic_strategy_agreement": 0.85
+  },
+  {
+    "episode": 40000,
+    "avg_return": -0.0494,
+    "win_rate": 0.4304,
+    "basic_strategy_agreement": 0.875
+  },
+  {
+    "episode": 50000,
+    "avg_return": -0.0616,
+    "win_rate": 0.4288,
+    "basic_strategy_agreement": 0.8821428571428571
+  },
+  {
+    "episode": 60000,
+    "avg_return": -0.093,
+    "win_rate": 0.4106,
+    "basic_strategy_agreement": 0.875
+  },
+  {
+    "episode": 70000,
+    "avg_return": -0.0592,
+    "win_rate": 0.4256,
+    "basic_strategy_agreement": 0.8714285714285714
+  },
+  {
+    "episode": 80000,
+    "avg_return": -0.0686,
+    "win_rate": 0.423,
+    "basic_strategy_agreement": 0.875
+  },
+  {
+    "episode": 90000,
+    "avg_return": -0.0718,
+    "win_rate": 0.4182,
+    "basic_strategy_agreement": 0.8928571428571429
+  },
+  {
+    "episode": 100000,
+    "avg_return": -0.0582,
+    "win_rate": 0.4292,
+    "basic_strategy_agreement": 0.9178571428571428
+  },
+  {
+    "episode": 110000,
+    "avg_return": -0.068,
+    "win_rate": 0.4184,
+    "basic_strategy_agreement": 0.9107142857142857
+  },
+  {
+    "episode": 120000,
+    "avg_return": -0.0674,
+    "win_rate": 0.425,
+    "basic_strategy_agreement": 0.875
+  },
+  {
+    "episode": 130000,
+    "avg_return": -0.0454,
+    "win_rate": 0.4386,
+    "basic_strategy_agreement": 0.8857142857142857
+  },
+  {
+    "episode": 140000,
+    "avg_return": -0.0712,
+    "win_rate": 0.422,
+    "basic_strategy_agreement": 0.8928571428571429
+  },
+  {
+    "episode": 150000,
+    "avg_return": -0.065,
+    "win_rate": 0.422,
+    "basic_strategy_agreement": 0.9035714285714286
+  },
+  {
+    "episode": 160000,
+    "avg_return": -0.0822,
+    "win_rate": 0.4126,
+    "basic_strategy_agreement": 0.8964285714285715
+  },
+  {
+    "episode": 170000,
+    "avg_return": -0.0596,
+    "win_rate": 0.4242,
+    "basic_strategy_agreement": 0.9142857142857143
+  },
+  {
+    "episode": 180000,
+    "avg_return": -0.0394,
+    "win_rate": 0.436,
+    "basic_strategy_agreement": 0.9
+  },
+  {
+    "episode": 190000,
+    "avg_return": -0.0736,
+    "win_rate": 0.425,
+    "basic_strategy_agreement": 0.8892857142857142
+  },
+  {
+    "episode": 200000,
+    "avg_return": -0.0334,
+    "win_rate": 0.4364,
+    "basic_strategy_agreement": 0.9214285714285714
+  },
+  {
+    "episode": 210000,
+    "avg_return": -0.0754,
+    "win_rate": 0.4142,
+    "basic_strategy_agreement": 0.9178571428571428
+  },
+  {
+    "episode": 220000,
+    "avg_return": -0.071,
+    "win_rate": 0.4172,
+    "basic_strategy_agreement": 0.9107142857142857
+  },
+  {
+    "episode": 230000,
+    "avg_return": -0.0712,
+    "win_rate": 0.4206,
+    "basic_strategy_agreement": 0.9107142857142857
+  },
+  {
+    "episode": 240000,
+    "avg_return": -0.076,
+    "win_rate": 0.417,
+    "basic_strategy_agreement": 0.9035714285714286
+  },
+  {
+    "episode": 250000,
+    "avg_return": -0.0722,
+    "win_rate": 0.4174,
+    "basic_strategy_agreement": 0.8928571428571429
+  },
+  {
+    "episode": 260000,
+    "avg_return": -0.0366,
+    "win_rate": 0.4362,
+    "basic_strategy_agreement": 0.9285714285714286
+  },
+  {
+    "episode": 270000,
+    "avg_return": -0.0628,
+    "win_rate": 0.4218,
+    "basic_strategy_agreement": 0.925
+  },
+  {
+    "episode": 280000,
+    "avg_return": -0.0462,
+    "win_rate": 0.4318,
+    "basic_strategy_agreement": 0.9178571428571428
+  },
+  {
+    "episode": 290000,
+    "avg_return": -0.0496,
+    "win_rate": 0.4328,
+    "basic_strategy_agreement": 0.9107142857142857
+  },
+  {
+    "episode": 300000,
+    "avg_return": -0.0528,
+    "win_rate": 0.4294,
+    "basic_strategy_agreement": 0.9071428571428571
+  },
+  {
+    "episode": 310000,
+    "avg_return": -0.0528,
+    "win_rate": 0.4312,
+    "basic_strategy_agreement": 0.9035714285714286
+  },
+  {
+    "episode": 320000,
+    "avg_return": -0.0626,
+    "win_rate": 0.4224,
+    "basic_strategy_agreement": 0.8857142857142857
+  },
+  {
+    "episode": 330000,
+    "avg_return": -0.0454,
+    "win_rate": 0.4342,
+    "basic_strategy_agreement": 0.8857142857142857
+  },
+  {
+    "episode": 340000,
+    "avg_return": -0.0484,
+    "win_rate": 0.4336,
+    "basic_strategy_agreement": 0.9214285714285714
+  },
+  {
+    "episode": 350000,
+    "avg_return": -0.0638,
+    "win_rate": 0.4232,
+    "basic_strategy_agreement": 0.9214285714285714
+  },
+  {
+    "episode": 360000,
+    "avg_return": -0.0524,
+    "win_rate": 0.4322,
+    "basic_strategy_agreement": 0.9035714285714286
+  },
+  {
+    "episode": 370000,
+    "avg_return": -0.0616,
+    "win_rate": 0.4272,
+    "basic_strategy_agreement": 0.9142857142857143
+  },
+  {
+    "episode": 380000,
+    "avg_return": -0.043,
+    "win_rate": 0.4316,
+    "basic_strategy_agreement": 0.925
+  },
+  {
+    "episode": 390000,
+    "avg_return": -0.0816,
+    "win_rate": 0.4136,
+    "basic_strategy_agreement": 0.9071428571428571
+  },
+  {
+    "episode": 400000,
+    "avg_return": -0.0514,
+    "win_rate": 0.427,
+    "basic_strategy_agreement": 0.9214285714285714
+  },
+  {
+    "episode": 410000,
+    "avg_return": -0.0452,
+    "win_rate": 0.432,
+    "basic_strategy_agreement": 0.9214285714285714
+  },
+  {
+    "episode": 420000,
+    "avg_return": -0.0464,
+    "win_rate": 0.4264,
+    "basic_strategy_agreement": 0.9178571428571428
+  },
+  {
+    "episode": 430000,
+    "avg_return": -0.067,
+    "win_rate": 0.417,
+    "basic_strategy_agreement": 0.9178571428571428
+  },
+  {
+    "episode": 440000,
+    "avg_return": -0.0724,
+    "win_rate": 0.42,
+    "basic_strategy_agreement": 0.9107142857142857
+  },
+  {
+    "episode": 450000,
+    "avg_return": -0.0424,
+    "win_rate": 0.4362,
+    "basic_strategy_agreement": 0.9
+  },
+  {
+    "episode": 460000,
+    "avg_return": -0.045,
+    "win_rate": 0.4308,
+    "basic_strategy_agreement": 0.9
+  },
+  {
+    "episode": 470000,
+    "avg_return": -0.0708,
+    "win_rate": 0.4234,
+    "basic_strategy_agreement": 0.9142857142857143
+  },
+  {
+    "episode": 480000,
+    "avg_return": -0.0756,
+    "win_rate": 0.4186,
+    "basic_strategy_agreement": 0.8964285714285715
+  },
+  {
+    "episode": 490000,
+    "avg_return": -0.0822,
+    "win_rate": 0.4152,
+    "basic_strategy_agreement": 0.9178571428571428
+  },
+  {
+    "episode": 500000,
+    "avg_return": -0.0556,
+    "win_rate": 0.4248,
+    "basic_strategy_agreement": 0.9142857142857143
+  }
+]

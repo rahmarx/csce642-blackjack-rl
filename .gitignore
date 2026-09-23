@@ -3,7 +3,6 @@ __pycache__/
 venv/
 .venv/
 *.egg-info/
-results/*.png
 results/*.npz
 results/*.pt
 .ipynb_checkpoints/
