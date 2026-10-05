@@ -73,6 +73,17 @@ python scripts/run_experiments.py --agent q_learning --env finite_deck --compact
 python scripts/compare_agents.py \
     --runs q_learning dqn q_learning_finite_deck dqn_finite_deck q_learning_finite_deck_compact \
     --out crossover_comparison.png --title "Effect of adding deck composition to the state"
+
+# Stretch goal 1: Double DQN (dqn only)
+python scripts/run_experiments.py --agent dqn --env finite_deck --double-dqn \
+    --episodes 100000 --seeds 0 1 2
+
+# Stretch goal 2: doubling down (adds a legal-on-first-decision DOUBLE action,
+# finite_deck only -- gymnasium's Blackjack-v1 doesn't support it)
+python scripts/run_experiments.py --agent q_learning --env finite_deck --compact-counts \
+    --actions hit_stand_double --episodes 500000 --seeds 0 1 2
+python scripts/run_experiments.py --agent dqn --env finite_deck \
+    --actions hit_stand_double --episodes 100000 --seeds 0 1 2
 ```
 
 ## Results so far
@@ -118,6 +129,53 @@ engineering substitute for function approximation?" Worth leading with this
 framing in the literature survey and final report, citing the bias-variance
 tradeoff between hand-designed features and learned representations.
 
+### Stretch goal 1: Double DQN
+
+See `results/ddqn_comparison.png`.
+
+| Run | avg_return | basic_strategy_agreement |
+|---|---|---|
+| `dqn_finite_deck` (vanilla) | -0.065 ± 0.024 | 0.836 ± 0.008 |
+| `dqn_finite_deck_ddqn` (Double DQN) | -0.066 ± 0.017 | 0.838 ± 0.015 |
+
+No measurable difference — the two learning curves overlap almost entirely
+within their std bands throughout training. A plausible reason: Double
+DQN's benefit comes from correcting overestimation bias that *accumulates*
+through bootstrapped TD updates across long chains of states. Blackjack
+episodes are short (1-4 decisions) and most terminal rewards are reached
+in very few steps, leaving little room for that bias to build up. This is
+a reasonable negative result to report, not a bug — worth citing van
+Hasselt et al. (2016)'s own finding that Double DQN's gains are largest in
+domains with longer horizons and more bootstrapping (e.g., Atari), and
+framing this as evidence that the technique's benefit is domain-dependent.
+
+### Stretch goal 2: doubling down
+
+See `results/doubledown_comparison.png`.
+
+| Run | avg_return | basic_strategy_agreement |
+|---|---|---|
+| `q_learning_finite_deck_compact` (hit/stand only) | -0.055 ± 0.013 | 0.864 ± 0.012 |
+| `q_learning_finite_deck_compact_doubledown` (+ double) | -0.052 ± 0.015 | 0.836 ± 0.005 |
+| `dqn_finite_deck` (hit/stand only) | -0.065 ± 0.024 | 0.836 ± 0.008 |
+| `dqn_finite_deck_doubledown` (+ double) | -0.060 ± 0.022 | 0.762 ± 0.013 |
+
+Adding the doubling-down action gives a small avg_return improvement for
+both agents (within a seed-to-seed std of each other, so not a strong
+claim), and the compact tabular agent still edges out DQN even with the
+larger action space. The basic_strategy_agreement drop for both
+doubledown variants is an expected artifact, not a regression: our
+reference basic-strategy table (`basic_strategy.py`) only ever recommends
+STAND/HIT, so every time an agent correctly chooses to double, it's
+scored as a "disagreement" even though doubling may be the better play.
+avg_return is the metric that actually matters for this comparison.
+
+The modest size of the improvement matches real-world blackjack advantage
+play: optimal-strategy doubling down adds a small fraction of a percentage
+point to expected value in real casino games, not a dramatic swing, so a
+small (and noisy, at these sample sizes) improvement here is the expected
+outcome rather than a sign something is wrong.
+
 ## Repository structure
 
 ```
@@ -162,3 +220,11 @@ results/                 # learning curves, metrics (JSON), and plots (PNG)
   ed.) — a well-known technique from the card-counting literature, used
   here only as a feature for the RL agent, not as a claim of originality
   for the counting system itself.
+- Double DQN's decoupled action-selection/evaluation target is from van
+  Hasselt, Guez, and Silver, *Deep Reinforcement Learning with Double
+  Q-learning*, AAAI, 2016 — implemented from scratch here as an optional
+  mode of our own `DQNAgent`, not via an existing library.
+- Doubling down (the proposal's action-space stretch goal) is standard
+  casino Blackjack rules; its implementation in
+  `envs/finite_deck_blackjack.py` and the `--actions hit_stand_double` CLI
+  flag are our own.

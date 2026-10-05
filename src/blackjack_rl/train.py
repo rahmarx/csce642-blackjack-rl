@@ -80,16 +80,23 @@ def tabular_key(env_id: str, state: tuple, compact_counts: bool) -> tuple:
     return state
 
 
-def make_agent(agent_type: str, env_id: str, epsilon_decay_episodes: int):
+def make_agent(
+    agent_type: str,
+    env_id: str,
+    epsilon_decay_episodes: int,
+    n_actions: int = 2,
+    double_dqn: bool = False,
+):
     if agent_type == "q_learning":
         return QLearningAgent(
-            n_actions=2, epsilon_decay_episodes=epsilon_decay_episodes
+            n_actions=n_actions, epsilon_decay_episodes=epsilon_decay_episodes
         )
     if agent_type == "dqn":
         return DQNAgent(
             state_dim=STATE_DIM[env_id],
-            n_actions=2,
+            n_actions=n_actions,
             epsilon_decay_episodes=epsilon_decay_episodes,
+            double_dqn=double_dqn,
         )
     raise ValueError(f"Unknown agent type: {agent_type}")
 
@@ -112,13 +119,20 @@ def train(
     seed: int,
     env_id: str = "infinite",
     compact_counts: bool = False,
+    n_actions: int = 2,
+    double_dqn: bool = False,
 ):
+    if env_id == "infinite" and n_actions != 2:
+        raise ValueError("The infinite (gymnasium) env only supports 2 actions.")
+
     train_env = make_env(env_id, seed)
     eval_env = make_env(env_id, seed + 1)
     np.random.seed(seed)
 
     epsilon_decay_episodes = max(int(n_episodes * 0.5), 1)
-    agent = make_agent(agent_type, env_id, epsilon_decay_episodes)
+    agent = make_agent(
+        agent_type, env_id, epsilon_decay_episodes, n_actions, double_dqn
+    )
 
     learning_curve = []  # (episode, avg_return, win_rate, basic_strategy_agreement)
     episode_returns = []
@@ -176,7 +190,8 @@ def train(
             )
             elapsed = time.time() - start
             print(
-                f"[{_run_name(agent_type, env_id, compact_counts)}] episode {episode:>8} | "
+                f"[{_run_name(agent_type, env_id, compact_counts, double_dqn, n_actions)}] "
+                f"episode {episode:>8} | "
                 f"avg_return={eval_metrics['avg_return']:+.4f} | "
                 f"win_rate={eval_metrics['win_rate']:.3f} | "
                 f"basic_strategy_agreement={eval_metrics['basic_strategy_agreement']:.3f} | "
@@ -188,10 +203,20 @@ def train(
     return agent, learning_curve, episode_returns
 
 
-def _run_name(agent_type: str, env_id: str, compact_counts: bool = False) -> str:
+def _run_name(
+    agent_type: str,
+    env_id: str,
+    compact_counts: bool = False,
+    double_dqn: bool = False,
+    n_actions: int = 2,
+) -> str:
     name = agent_type if env_id == "infinite" else f"{agent_type}_{env_id}"
     if env_id == "finite_deck" and compact_counts:
         name += "_compact"
+    if double_dqn:
+        name += "_ddqn"
+    if n_actions == 3:
+        name += "_doubledown"
     return name
 
 
@@ -201,9 +226,11 @@ def save_results(
     seed: int,
     env_id: str = "infinite",
     compact_counts: bool = False,
+    double_dqn: bool = False,
+    n_actions: int = 2,
 ) -> Path:
     RESULTS_DIR.mkdir(exist_ok=True)
-    run_name = _run_name(agent_type, env_id, compact_counts)
+    run_name = _run_name(agent_type, env_id, compact_counts, double_dqn, n_actions)
     out_path = RESULTS_DIR / f"{run_name}_seed{seed}_learning_curve.json"
     with open(out_path, "w") as f:
         json.dump(learning_curve, f, indent=2)
@@ -216,12 +243,14 @@ def plot_learning_curve(
     seed: int,
     env_id: str = "infinite",
     compact_counts: bool = False,
+    double_dqn: bool = False,
+    n_actions: int = 2,
 ) -> Path:
     import matplotlib.pyplot as plt
 
     episodes = [row["episode"] for row in learning_curve]
     avg_returns = [row["avg_return"] for row in learning_curve]
-    run_name = _run_name(agent_type, env_id, compact_counts)
+    run_name = _run_name(agent_type, env_id, compact_counts, double_dqn, n_actions)
 
     fig, ax = plt.subplots(figsize=(7, 4))
     ax.plot(episodes, avg_returns)
@@ -259,7 +288,22 @@ def main():
             "agent's state key."
         ),
     )
+    parser.add_argument(
+        "--double-dqn",
+        action="store_true",
+        help="dqn only: use the Double DQN target (van Hasselt et al., 2016).",
+    )
+    parser.add_argument(
+        "--actions",
+        choices=["hit_stand", "hit_stand_double"],
+        default="hit_stand",
+        help=(
+            "finite_deck only: hit_stand_double adds a legal-on-first-decision "
+            "DOUBLE action (draw one card, 2x stakes, forced stand)."
+        ),
+    )
     args = parser.parse_args()
+    n_actions = 3 if args.actions == "hit_stand_double" else 2
 
     agent, learning_curve, _ = train(
         agent_type=args.agent,
@@ -269,20 +313,25 @@ def main():
         seed=args.seed,
         env_id=args.env,
         compact_counts=args.compact_counts,
+        n_actions=n_actions,
+        double_dqn=args.double_dqn,
     )
 
     curve_path = save_results(
-        args.agent, learning_curve, args.seed, args.env, args.compact_counts
+        args.agent, learning_curve, args.seed, args.env, args.compact_counts,
+        args.double_dqn, n_actions,
     )
     plot_path = plot_learning_curve(
-        args.agent, learning_curve, args.seed, args.env, args.compact_counts
+        args.agent, learning_curve, args.seed, args.env, args.compact_counts,
+        args.double_dqn, n_actions,
     )
     print(f"\nSaved learning curve data to {curve_path}")
     print(f"Saved learning curve plot to {plot_path}")
 
     final = learning_curve[-1]
+    run_name = _run_name(args.agent, args.env, args.compact_counts, args.double_dqn, n_actions)
     print(
-        f"\nFinal ({_run_name(args.agent, args.env, args.compact_counts)}): "
+        f"\nFinal ({run_name}): "
         f"avg_return={final['avg_return']:+.4f}, "
         f"win_rate={final['win_rate']:.3f}, "
         f"basic_strategy_agreement={final['basic_strategy_agreement']:.3f}"

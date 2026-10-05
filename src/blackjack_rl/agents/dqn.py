@@ -3,6 +3,11 @@
 Architecture and training loop (replay buffer, target network, epsilon-greedy
 exploration) follow the standard DQN recipe (Mnih et al., 2015); this is our
 own implementation rather than a call into an existing RL library.
+
+Optionally uses the Double DQN target (van Hasselt et al., 2016): the
+policy network picks the next action (argmax), and the target network only
+evaluates it, decoupling action selection from action evaluation to reduce
+the overestimation bias of vanilla DQN's max over the target network.
 """
 
 import random
@@ -64,9 +69,11 @@ class DQNAgent:
         batch_size: int = 64,
         target_update_every: int = 500,
         device: str = "cpu",
+        double_dqn: bool = False,
     ):
         self.n_actions = n_actions
         self.gamma = gamma
+        self.double_dqn = double_dqn
         self.epsilon_start = epsilon_start
         self.epsilon_end = epsilon_end
         self.epsilon_decay_episodes = epsilon_decay_episodes
@@ -115,7 +122,11 @@ class DQNAgent:
 
         q_values = self.policy_net(states_t).gather(1, actions_t.unsqueeze(1)).squeeze(1)
         with torch.no_grad():
-            next_q_values = self.target_net(next_states_t).max(dim=1)[0]
+            if self.double_dqn:
+                next_actions = self.policy_net(next_states_t).argmax(dim=1, keepdim=True)
+                next_q_values = self.target_net(next_states_t).gather(1, next_actions).squeeze(1)
+            else:
+                next_q_values = self.target_net(next_states_t).max(dim=1)[0]
             targets = rewards_t + self.gamma * next_q_values * (1.0 - dones_t)
 
         loss = nn.functional.smooth_l1_loss(q_values, targets)

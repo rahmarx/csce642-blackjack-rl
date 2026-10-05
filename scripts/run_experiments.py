@@ -48,9 +48,16 @@ def main():
     parser.add_argument("--eval-episodes", type=int, default=20_000)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument("--compact-counts", action="store_true")
+    parser.add_argument("--double-dqn", action="store_true")
+    parser.add_argument(
+        "--actions", choices=["hit_stand", "hit_stand_double"], default="hit_stand"
+    )
     args = parser.parse_args()
+    n_actions = 3 if args.actions == "hit_stand_double" else 2
 
-    run_name = _run_name(args.agent, args.env, args.compact_counts)
+    run_name = _run_name(
+        args.agent, args.env, args.compact_counts, args.double_dqn, n_actions
+    )
 
     all_curves = []
     for seed in args.seeds:
@@ -63,9 +70,17 @@ def main():
             seed=seed,
             env_id=args.env,
             compact_counts=args.compact_counts,
+            n_actions=n_actions,
+            double_dqn=args.double_dqn,
         )
-        save_results(args.agent, learning_curve, seed, args.env, args.compact_counts)
-        plot_learning_curve(args.agent, learning_curve, seed, args.env, args.compact_counts)
+        save_results(
+            args.agent, learning_curve, seed, args.env, args.compact_counts,
+            args.double_dqn, n_actions,
+        )
+        plot_learning_curve(
+            args.agent, learning_curve, seed, args.env, args.compact_counts,
+            args.double_dqn, n_actions,
+        )
         all_curves.append(learning_curve)
 
     aggregated = aggregate(all_curves)

@@ -22,6 +22,15 @@ hard), no natural-blackjack bonus payout, reward +1/0/-1.
 Observation: (player_sum, dealer_card, usable_ace, *remaining_counts)
 where remaining_counts is a 10-tuple, remaining_counts[r-1] = number of
 rank-r cards left in the shoe (r=1..10; rank 10 represents 10/J/Q/K).
+
+Action space defaults to {STAND, HIT}; callers that want the "doubling
+down" stretch goal pass DOUBLE as a third action (see blackjack_rl.train's
+--actions flag). DOUBLE is only legal as the very first decision (exactly 2
+cards in hand): the player draws exactly one more card, is forced to stand,
+and the payout is doubled (+-2 instead of +-1). A DOUBLE chosen after the
+player has already hit is not a legal move in real Blackjack; rather than
+erroring (which would require explicit action masking during epsilon-greedy
+exploration), it is silently treated as a HIT.
 """
 
 import random
@@ -32,7 +41,7 @@ RANKS = list(range(1, 11))  # 1 = Ace, 10 = any of 10/J/Q/K
 FULL_DECK_COUNTS = tuple([4] * 9 + [16])
 RESHUFFLE_THRESHOLD = 15  # reshuffle before a hand if fewer cards remain
 
-STAND, HIT = 0, 1
+STAND, HIT, DOUBLE = 0, 1, 2
 
 # Hi-Lo card-counting system (Dubner, 1963; see Thorp, "Beat the Dealer",
 # rev. ed.): low cards (2-6) count +1 when removed from the shoe, neutral
@@ -92,6 +101,9 @@ class FiniteDeckBlackjackEnv:
         return self._obs(), {}
 
     def step(self, action: int):
+        if action == DOUBLE and len(self.player_hand) != 2:
+            action = HIT  # illegal double (already hit) silently falls back to hit
+
         if action == HIT:
             self.player_hand.append(self._draw())
             player_sum, _ = hand_value(self.player_hand)
@@ -99,7 +111,18 @@ class FiniteDeckBlackjackEnv:
                 return self._obs(), -1.0, True, False, {}
             return self._obs(), 0.0, False, False, {}
 
-        # STAND: play out the dealer's hand in full.
+        if action == DOUBLE:
+            self.player_hand.append(self._draw())
+            player_sum, _ = hand_value(self.player_hand)
+            if player_sum > 21:
+                return self._obs(), -2.0, True, False, {}
+            return self._resolve(stake=2.0)
+
+        return self._resolve(stake=1.0)  # STAND
+
+    def _resolve(self, stake: float):
+        """Play out the dealer's hand in full and settle at the given stake
+        (1.0 for a stand, 2.0 after a double-down)."""
         dealer_sum, _ = hand_value(self.dealer_hand)
         while dealer_sum < 17:
             self.dealer_hand.append(self._draw())
@@ -107,9 +130,9 @@ class FiniteDeckBlackjackEnv:
 
         player_sum, _ = hand_value(self.player_hand)
         if dealer_sum > 21 or player_sum > dealer_sum:
-            reward = 1.0
+            reward = stake
         elif player_sum < dealer_sum:
-            reward = -1.0
+            reward = -stake
         else:
             reward = 0.0
         return self._obs(), reward, True, False, {}
