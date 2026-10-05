@@ -34,6 +34,7 @@ from blackjack_rl.agents.q_learning import QLearningAgent
 from blackjack_rl.envs.finite_deck_blackjack import (
     FULL_DECK_COUNTS,
     FiniteDeckBlackjackEnv,
+    running_count,
 )
 from blackjack_rl.evaluate import evaluate_policy
 
@@ -66,6 +67,19 @@ def encode_state(env_id: str, state: tuple) -> np.ndarray:
     return np.array(base + counts.tolist(), dtype=np.float32)
 
 
+def tabular_key(env_id: str, state: tuple, compact_counts: bool) -> tuple:
+    """State tuple used as the tabular Q-learning agent's table key. With
+    --compact-counts, the 10-dimensional remaining_counts feature is
+    collapsed to a single Hi-Lo running-count integer -- see
+    envs/finite_deck_blackjack.running_count -- to test whether tabular
+    Q-learning's struggles on finite_deck are really about needing function
+    approximation, or just about the full per-rank state space being too
+    large and sparse for a lookup table."""
+    if env_id == "finite_deck" and compact_counts:
+        return (state[0], state[1], state[2], running_count(state[3:]))
+    return state
+
+
 def make_agent(agent_type: str, env_id: str, epsilon_decay_episodes: int):
     if agent_type == "q_learning":
         return QLearningAgent(
@@ -80,9 +94,11 @@ def make_agent(agent_type: str, env_id: str, epsilon_decay_episodes: int):
     raise ValueError(f"Unknown agent type: {agent_type}")
 
 
-def greedy_action_fn(agent, agent_type: str, env_id: str):
+def greedy_action_fn(agent, agent_type: str, env_id: str, compact_counts: bool = False):
     if agent_type == "q_learning":
-        return lambda state: agent.select_action(state, episode=0, greedy=True)
+        return lambda state: agent.select_action(
+            tabular_key(env_id, state, compact_counts), episode=0, greedy=True
+        )
     return lambda state: agent.select_action(
         encode_state(env_id, state), episode=0, greedy=True
     )
@@ -95,6 +111,7 @@ def train(
     eval_episodes: int,
     seed: int,
     env_id: str = "infinite",
+    compact_counts: bool = False,
 ):
     train_env = make_env(env_id, seed)
     eval_env = make_env(env_id, seed + 1)
@@ -114,7 +131,9 @@ def train(
 
         while not done:
             if agent_type == "q_learning":
-                action = agent.select_action(state, episode)
+                action = agent.select_action(
+                    tabular_key(env_id, state, compact_counts), episode
+                )
             else:
                 action = agent.select_action(encode_state(env_id, state), episode)
 
@@ -122,7 +141,13 @@ def train(
             done = terminated or truncated
 
             if agent_type == "q_learning":
-                agent.update(state, action, reward, next_state, done)
+                agent.update(
+                    tabular_key(env_id, state, compact_counts),
+                    action,
+                    reward,
+                    tabular_key(env_id, next_state, compact_counts),
+                    done,
+                )
             else:
                 agent.remember(
                     encode_state(env_id, state),
@@ -139,7 +164,7 @@ def train(
         episode_returns.append(episode_return)
 
         if episode % eval_every == 0:
-            action_fn = greedy_action_fn(agent, agent_type, env_id)
+            action_fn = greedy_action_fn(agent, agent_type, env_id, compact_counts)
             eval_metrics = evaluate_policy(eval_env, action_fn, eval_episodes)
             learning_curve.append(
                 {
@@ -151,7 +176,7 @@ def train(
             )
             elapsed = time.time() - start
             print(
-                f"[{agent_type}/{env_id}] episode {episode:>8} | "
+                f"[{_run_name(agent_type, env_id, compact_counts)}] episode {episode:>8} | "
                 f"avg_return={eval_metrics['avg_return']:+.4f} | "
                 f"win_rate={eval_metrics['win_rate']:.3f} | "
                 f"basic_strategy_agreement={eval_metrics['basic_strategy_agreement']:.3f} | "
@@ -163,34 +188,51 @@ def train(
     return agent, learning_curve, episode_returns
 
 
-def _run_name(agent_type: str, env_id: str) -> str:
-    return agent_type if env_id == "infinite" else f"{agent_type}_{env_id}"
+def _run_name(agent_type: str, env_id: str, compact_counts: bool = False) -> str:
+    name = agent_type if env_id == "infinite" else f"{agent_type}_{env_id}"
+    if env_id == "finite_deck" and compact_counts:
+        name += "_compact"
+    return name
 
 
-def save_results(agent_type: str, learning_curve: list[dict], seed: int, env_id: str = "infinite") -> Path:
+def save_results(
+    agent_type: str,
+    learning_curve: list[dict],
+    seed: int,
+    env_id: str = "infinite",
+    compact_counts: bool = False,
+) -> Path:
     RESULTS_DIR.mkdir(exist_ok=True)
-    out_path = RESULTS_DIR / f"{_run_name(agent_type, env_id)}_seed{seed}_learning_curve.json"
+    run_name = _run_name(agent_type, env_id, compact_counts)
+    out_path = RESULTS_DIR / f"{run_name}_seed{seed}_learning_curve.json"
     with open(out_path, "w") as f:
         json.dump(learning_curve, f, indent=2)
     return out_path
 
 
-def plot_learning_curve(agent_type: str, learning_curve: list[dict], seed: int, env_id: str = "infinite") -> Path:
+def plot_learning_curve(
+    agent_type: str,
+    learning_curve: list[dict],
+    seed: int,
+    env_id: str = "infinite",
+    compact_counts: bool = False,
+) -> Path:
     import matplotlib.pyplot as plt
 
     episodes = [row["episode"] for row in learning_curve]
     avg_returns = [row["avg_return"] for row in learning_curve]
+    run_name = _run_name(agent_type, env_id, compact_counts)
 
     fig, ax = plt.subplots(figsize=(7, 4))
     ax.plot(episodes, avg_returns)
     ax.set_xlabel("Training episode")
     ax.set_ylabel("Average evaluation return")
-    ax.set_title(f"{agent_type} on {env_id} Blackjack (seed={seed})")
+    ax.set_title(f"{run_name} on {env_id} Blackjack (seed={seed})")
     ax.grid(alpha=0.3)
     fig.tight_layout()
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    out_path = RESULTS_DIR / f"{_run_name(agent_type, env_id)}_seed{seed}_learning_curve.png"
+    out_path = RESULTS_DIR / f"{run_name}_seed{seed}_learning_curve.png"
     fig.savefig(out_path, dpi=150)
     plt.close(fig)
     return out_path
@@ -208,6 +250,15 @@ def main():
     parser.add_argument("--eval-every", type=int, default=10_000)
     parser.add_argument("--eval-episodes", type=int, default=20_000)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--compact-counts",
+        action="store_true",
+        help=(
+            "q_learning + finite_deck only: collapse the 10-dim remaining_counts "
+            "feature to a single Hi-Lo running-count integer for the tabular "
+            "agent's state key."
+        ),
+    )
     args = parser.parse_args()
 
     agent, learning_curve, _ = train(
@@ -217,16 +268,22 @@ def main():
         eval_episodes=args.eval_episodes,
         seed=args.seed,
         env_id=args.env,
+        compact_counts=args.compact_counts,
     )
 
-    curve_path = save_results(args.agent, learning_curve, args.seed, args.env)
-    plot_path = plot_learning_curve(args.agent, learning_curve, args.seed, args.env)
+    curve_path = save_results(
+        args.agent, learning_curve, args.seed, args.env, args.compact_counts
+    )
+    plot_path = plot_learning_curve(
+        args.agent, learning_curve, args.seed, args.env, args.compact_counts
+    )
     print(f"\nSaved learning curve data to {curve_path}")
     print(f"Saved learning curve plot to {plot_path}")
 
     final = learning_curve[-1]
     print(
-        f"\nFinal ({args.agent}/{args.env}): avg_return={final['avg_return']:+.4f}, "
+        f"\nFinal ({_run_name(args.agent, args.env, args.compact_counts)}): "
+        f"avg_return={final['avg_return']:+.4f}, "
         f"win_rate={final['win_rate']:.3f}, "
         f"basic_strategy_agreement={final['basic_strategy_agreement']:.3f}"
     )

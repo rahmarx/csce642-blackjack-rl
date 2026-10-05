@@ -34,6 +34,20 @@ RESHUFFLE_THRESHOLD = 15  # reshuffle before a hand if fewer cards remain
 
 STAND, HIT = 0, 1
 
+# Hi-Lo card-counting system (Dubner, 1963; see Thorp, "Beat the Dealer",
+# rev. ed.): low cards (2-6) count +1 when removed from the shoe, neutral
+# cards (7-9) count 0, high cards (10/J/Q/K/A) count -1. The running count
+# is a single integer summary of deck composition -- in contrast to the
+# full 10-dimensional remaining_counts vector, this is the kind of compact
+# feature a human card counter (and a tabular Q-learning agent) can actually
+# condition on without the state space exploding.
+HI_LO_VALUES = (-1, 1, 1, 1, 1, 1, 0, 0, 0, -1)  # index r-1, for rank r=1..10
+
+
+def running_count(remaining_counts) -> int:
+    removed = [FULL_DECK_COUNTS[i] - remaining_counts[i] for i in range(10)]
+    return sum(value * n for value, n in zip(HI_LO_VALUES, removed))
+
 
 def hand_value(cards: list[int]) -> tuple[int, bool]:
     total = sum(cards)

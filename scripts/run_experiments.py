@@ -14,7 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
 
-from blackjack_rl.train import RESULTS_DIR, plot_learning_curve, save_results, train
+from blackjack_rl.train import (
+    RESULTS_DIR,
+    _run_name,
+    plot_learning_curve,
+    save_results,
+    train,
+)
 
 
 def aggregate(all_curves: list[list[dict]]) -> list[dict]:
@@ -41,9 +47,10 @@ def main():
     parser.add_argument("--eval-every", type=int, default=10_000)
     parser.add_argument("--eval-episodes", type=int, default=20_000)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    parser.add_argument("--compact-counts", action="store_true")
     args = parser.parse_args()
 
-    run_name = args.agent if args.env == "infinite" else f"{args.agent}_{args.env}"
+    run_name = _run_name(args.agent, args.env, args.compact_counts)
 
     all_curves = []
     for seed in args.seeds:
@@ -55,9 +62,10 @@ def main():
             eval_episodes=args.eval_episodes,
             seed=seed,
             env_id=args.env,
+            compact_counts=args.compact_counts,
         )
-        save_results(args.agent, learning_curve, seed, args.env)
-        plot_learning_curve(args.agent, learning_curve, seed, args.env)
+        save_results(args.agent, learning_curve, seed, args.env, args.compact_counts)
+        plot_learning_curve(args.agent, learning_curve, seed, args.env, args.compact_counts)
         all_curves.append(learning_curve)
 
     aggregated = aggregate(all_curves)

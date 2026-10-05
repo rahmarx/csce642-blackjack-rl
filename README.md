@@ -66,7 +66,12 @@ python scripts/run_experiments.py --agent dqn --episodes 100000 --seeds 0 1 2
 python scripts/run_experiments.py --agent q_learning --env finite_deck --episodes 500000 --seeds 0 1 2
 python scripts/run_experiments.py --agent dqn --env finite_deck --episodes 100000 --seeds 0 1 2
 
-python scripts/compare_agents.py --runs q_learning dqn q_learning_finite_deck dqn_finite_deck \
+# Ablation: does a compact deck-composition feature rescue tabular Q-learning?
+python scripts/run_experiments.py --agent q_learning --env finite_deck --compact-counts \
+    --episodes 500000 --seeds 0 1 2
+
+python scripts/compare_agents.py \
+    --runs q_learning dqn q_learning_finite_deck dqn_finite_deck q_learning_finite_deck_compact \
     --out crossover_comparison.png --title "Effect of adding deck composition to the state"
 ```
 
@@ -79,27 +84,39 @@ average return, right: on-policy agreement with reference basic strategy):
 |---|---|---|
 | `q_learning` (simple state) | -0.066 ± 0.014 | 0.899 ± 0.023 |
 | `dqn` (simple state) | -0.059 ± 0.011 | 0.924 ± 0.032 |
-| `q_learning_finite_deck` (+ deck composition) | -0.166 ± 0.011 | 0.511 ± 0.013 |
-| `dqn_finite_deck` (+ deck composition) | -0.065 ± 0.024 | 0.836 ± 0.008 |
+| `q_learning_finite_deck` (+ 10-dim deck counts) | -0.166 ± 0.011 | 0.511 ± 0.013 |
+| `dqn_finite_deck` (+ 10-dim deck counts) | -0.065 ± 0.024 | 0.836 ± 0.008 |
+| `q_learning_finite_deck_compact` (+ Hi-Lo running count) | -0.055 ± 0.013 | 0.864 ± 0.012 |
 
-On the simple state, tabular Q-learning and DQN perform comparably — the
-state space is small enough that a lookup table is no worse than function
-approximation. Once deck composition is added, tabular Q-learning's
-performance collapses (the extended state space is far too large and sparse
-for a table to generalize across; most states are visited only once or
-twice even after 500k episodes), while DQN keeps most of its performance
-(reaching comparable agreement in a fifth as many episodes). This is the
-crossover the proposal's main question asked about: the threshold where
-deep RL's function approximation becomes necessary sits somewhere between
-these two state representations.
+On the simple state, tabular Q-learning and DQN perform comparably. Adding
+the full 10-dimensional deck-composition feature collapses tabular
+Q-learning's performance (that state space is far too large and sparse for
+a lookup table to generalize across; most states are visited only once or
+twice even after 500k episodes), while DQN keeps most of its performance.
 
-Open question for the literature survey / final report: is DQN's edge here
-really about *generalizing* across similar deck compositions, or mostly
-about training stability (replay buffer, target network) versus the
-tabular agent's noisier per-state updates? Worth separating those two
-effects (e.g., a tabular agent with a coarser, hand-crafted discretization
-of deck counts) before claiming the result is purely about function
-approximation.
+That by itself would suggest deep RL's function approximation is what's
+"necessary" once state complexity grows — but a follow-up ablation
+complicates that story. Collapsing the 10-dim deck-count feature down to a
+single integer (the classic Hi-Lo card-counting running count; see
+Attribution) and handing *that* to the same tabular Q-learning agent
+(`q_learning_finite_deck_compact`) recovers essentially all of the lost
+performance — matching or slightly beating DQN on both metrics, without any
+function approximation at all.
+
+So the honest conclusion is narrower than "DQN is necessary here": the
+original tabular agent wasn't failing because tabular methods are
+fundamentally inadequate for this problem, but because the *raw* state
+representation (10 independent per-rank counts) was too high-dimensional
+and sparse for a lookup table, regardless of algorithm. DQN's function
+approximation is one way to cope with that; a hand-crafted low-dimensional
+feature (informed by domain knowledge -- what real card counters already
+use) is another, and cheaper, way to get there. This reframes the project's
+main question: rather than "when does deep RL become necessary," the more
+precise question this result supports is "when does the *raw* state
+representation outrun what a tabular method can handle, and can feature
+engineering substitute for function approximation?" Worth leading with this
+framing in the literature survey and final report, citing the bias-variance
+tradeoff between hand-designed features and learned representations.
 
 ## Repository structure
 
@@ -140,3 +157,8 @@ results/                 # learning curves, metrics (JSON), and plots (PNG)
   is our own original environment, not part of gymnasium; dealer/reward
   rules match the `infinite` baseline above, but cards are dealt from a
   real single 52-card shoe without replacement.
+- The compact-counts ablation's running-count feature is the Hi-Lo
+  card-counting system (Dubner, 1963; see Thorp, *Beat the Dealer*, rev.
+  ed.) — a well-known technique from the card-counting literature, used
+  here only as a feature for the RL agent, not as a claim of originality
+  for the counting system itself.
