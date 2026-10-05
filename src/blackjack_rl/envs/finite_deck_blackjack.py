@@ -1,0 +1,104 @@
+"""Single-deck Blackjack with an observable deck-composition feature.
+
+gymnasium's built-in `Blackjack-v1` draws cards *with* replacement from an
+infinite deck (by design, per Sutton & Barto, Ch. 5 -- this keeps the state
+Markov in just (player_sum, dealer_card, usable_ace), but means there is no
+such thing as "deck composition" to track). To study the Phase 2 question
+from the proposal (does adding deck composition as a state feature make
+DQN's function approximation necessary?), this environment instead deals
+from a real single 52-card shoe, without replacement, reshuffling whenever
+too few cards remain to safely deal a hand.
+
+Per the project proposal's stated assumption: all previously played cards,
+including the dealer's hole card, are treated as visible once dealt, so the
+remaining deck composition is fully and deterministically observable (not a
+realistic rule -- real Blackjack hides the hole card until the dealer's
+turn -- but an explicit simplification to keep this a fully observed MDP
+rather than a POMDP).
+
+Rules match our gymnasium baseline: dealer sticks on all 17s (soft or
+hard), no natural-blackjack bonus payout, reward +1/0/-1.
+
+Observation: (player_sum, dealer_card, usable_ace, *remaining_counts)
+where remaining_counts is a 10-tuple, remaining_counts[r-1] = number of
+rank-r cards left in the shoe (r=1..10; rank 10 represents 10/J/Q/K).
+"""
+
+import random
+
+RANKS = list(range(1, 11))  # 1 = Ace, 10 = any of 10/J/Q/K
+# A single 52-card deck: four of each rank 1-9, sixteen of rank 10 (4 suits x
+# {10, J, Q, K}).
+FULL_DECK_COUNTS = tuple([4] * 9 + [16])
+RESHUFFLE_THRESHOLD = 15  # reshuffle before a hand if fewer cards remain
+
+STAND, HIT = 0, 1
+
+
+def hand_value(cards: list[int]) -> tuple[int, bool]:
+    total = sum(cards)
+    usable_ace = 1 in cards and total + 10 <= 21
+    if usable_ace:
+        total += 10
+    return total, usable_ace
+
+
+class FiniteDeckBlackjackEnv:
+    def __init__(self, seed: int | None = None):
+        self._rng = random.Random(seed)
+        self.shoe: list[int] = []
+        self.counts: list[int] = list(FULL_DECK_COUNTS)
+        self.player_hand: list[int] = []
+        self.dealer_hand: list[int] = []
+        self._shuffle()
+
+    def _shuffle(self) -> None:
+        self.shoe = [rank for rank in RANKS for _ in range(FULL_DECK_COUNTS[rank - 1])]
+        self._rng.shuffle(self.shoe)
+        self.counts = list(FULL_DECK_COUNTS)
+
+    def _draw(self) -> int:
+        card = self.shoe.pop()
+        self.counts[card - 1] -= 1
+        return card
+
+    def _obs(self) -> tuple:
+        player_sum, usable_ace = hand_value(self.player_hand)
+        dealer_card = self.dealer_hand[0]
+        return (player_sum, dealer_card, usable_ace, *self.counts)
+
+    def reset(self, seed: int | None = None):
+        if seed is not None:
+            self._rng.seed(seed)
+        if len(self.shoe) < RESHUFFLE_THRESHOLD:
+            self._shuffle()
+
+        self.player_hand = [self._draw(), self._draw()]
+        self.dealer_hand = [self._draw(), self._draw()]
+        return self._obs(), {}
+
+    def step(self, action: int):
+        if action == HIT:
+            self.player_hand.append(self._draw())
+            player_sum, _ = hand_value(self.player_hand)
+            if player_sum > 21:
+                return self._obs(), -1.0, True, False, {}
+            return self._obs(), 0.0, False, False, {}
+
+        # STAND: play out the dealer's hand in full.
+        dealer_sum, _ = hand_value(self.dealer_hand)
+        while dealer_sum < 17:
+            self.dealer_hand.append(self._draw())
+            dealer_sum, _ = hand_value(self.dealer_hand)
+
+        player_sum, _ = hand_value(self.player_hand)
+        if dealer_sum > 21 or player_sum > dealer_sum:
+            reward = 1.0
+        elif player_sum < dealer_sum:
+            reward = -1.0
+        else:
+            reward = 0.0
+        return self._obs(), reward, True, False, {}
+
+    def close(self) -> None:
+        pass

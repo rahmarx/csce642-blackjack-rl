@@ -34,38 +34,46 @@ def aggregate(all_curves: list[list[dict]]) -> list[dict]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agent", choices=["q_learning", "dqn"], required=True)
+    parser.add_argument(
+        "--env", choices=["infinite", "finite_deck"], default="infinite"
+    )
     parser.add_argument("--episodes", type=int, required=True)
     parser.add_argument("--eval-every", type=int, default=10_000)
     parser.add_argument("--eval-episodes", type=int, default=20_000)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     args = parser.parse_args()
 
+    run_name = args.agent if args.env == "infinite" else f"{args.agent}_{args.env}"
+
     all_curves = []
     for seed in args.seeds:
-        print(f"=== {args.agent} seed={seed} ===")
+        print(f"=== {run_name} seed={seed} ===")
         _, learning_curve, _ = train(
             agent_type=args.agent,
             n_episodes=args.episodes,
             eval_every=args.eval_every,
             eval_episodes=args.eval_episodes,
             seed=seed,
+            env_id=args.env,
         )
-        save_results(args.agent, learning_curve, seed)
-        plot_learning_curve(args.agent, learning_curve, seed)
+        save_results(args.agent, learning_curve, seed, args.env)
+        plot_learning_curve(args.agent, learning_curve, seed, args.env)
         all_curves.append(learning_curve)
 
     aggregated = aggregate(all_curves)
     RESULTS_DIR.mkdir(exist_ok=True)
-    out_path = RESULTS_DIR / f"{args.agent}_aggregate.json"
+    out_path = RESULTS_DIR / f"{run_name}_aggregate.json"
     with open(out_path, "w") as f:
         json.dump(
-            {"agent": args.agent, "seeds": args.seeds, "curve": aggregated}, f, indent=2
+            {"agent": args.agent, "env": args.env, "seeds": args.seeds, "curve": aggregated},
+            f,
+            indent=2,
         )
     print(f"\nSaved aggregate results to {out_path}")
 
     final = aggregated[-1]
     print(
-        f"\nFinal ({args.agent}, {len(args.seeds)} seeds): "
+        f"\nFinal ({run_name}, {len(args.seeds)} seeds): "
         f"avg_return={final['avg_return_mean']:+.4f} +/- {final['avg_return_std']:.4f}, "
         f"win_rate={final['win_rate_mean']:.3f} +/- {final['win_rate_std']:.3f}, "
         f"basic_strategy_agreement={final['basic_strategy_agreement_mean']:.3f} "
