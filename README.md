@@ -37,9 +37,9 @@ pip install -e .
 
 Two environments are available via `--env`:
 
-- `infinite` (default) — gymnasium's `Blackjack-v1`, the classic Sutton &
+- `infinite` (default): gymnasium's `Blackjack-v1`, the classic Sutton &
   Barto formulation. State: `(player_sum, dealer_card, usable_ace)`.
-- `finite_deck` — our own single-deck environment that deals without
+- `finite_deck`: our own single-deck environment that deals without
   replacement and adds the remaining deck composition to the state (the
   Phase 2 "increasing state complexity" extension from the proposal).
 
@@ -106,12 +106,12 @@ a lookup table to generalize across; most states are visited only once or
 twice even after 500k episodes), while DQN keeps most of its performance.
 
 That by itself would suggest deep RL's function approximation is what's
-"necessary" once state complexity grows — but a follow-up ablation
+"necessary" once state complexity grows, but a follow-up ablation
 complicates that story. Collapsing the 10-dim deck-count feature down to a
 single integer (the classic Hi-Lo card-counting running count; see
 Attribution) and handing *that* to the same tabular Q-learning agent
 (`q_learning_finite_deck_compact`) recovers essentially all of the lost
-performance — matching or slightly beating DQN on both metrics, without any
+performance, matching or slightly beating DQN on both metrics, without any
 function approximation at all.
 
 So the honest conclusion is narrower than "DQN is necessary here": the
@@ -138,13 +138,13 @@ See `results/ddqn_comparison.png`.
 | `dqn_finite_deck` (vanilla) | -0.065 ± 0.024 | 0.836 ± 0.008 |
 | `dqn_finite_deck_ddqn` (Double DQN) | -0.066 ± 0.017 | 0.838 ± 0.015 |
 
-No measurable difference — the two learning curves overlap almost entirely
+No measurable difference: the two learning curves overlap almost entirely
 within their std bands throughout training. A plausible reason: Double
 DQN's benefit comes from correcting overestimation bias that *accumulates*
 through bootstrapped TD updates across long chains of states. Blackjack
 episodes are short (1-4 decisions) and most terminal rewards are reached
 in very few steps, leaving little room for that bias to build up. This is
-a reasonable negative result to report, not a bug — worth citing van
+a reasonable negative result to report, not a bug, and worth citing van
 Hasselt et al. (2016)'s own finding that Double DQN's gains are largest in
 domains with longer horizons and more bootstrapping (e.g., Atari), and
 framing this as evidence that the technique's benefit is domain-dependent.
@@ -206,7 +206,7 @@ results/                 # learning curves, metrics (JSON), and plots (PNG)
   deck-composition state extension and the tabular-vs-DQN comparison).
 - DQN architecture/training loop follows the standard recipe from Mnih et
   al., *Human-level control through deep reinforcement learning*, Nature,
-  2015 — implemented from scratch here rather than via an existing RL
+  2015, implemented from scratch here rather than via an existing RL
   library.
 - `basic_strategy.py` encodes the standard no-double/no-split Blackjack
   basic strategy (e.g., Thorp, *Beat the Dealer*, 1966), used only as an
@@ -217,12 +217,12 @@ results/                 # learning curves, metrics (JSON), and plots (PNG)
   real single 52-card shoe without replacement.
 - The compact-counts ablation's running-count feature is the Hi-Lo
   card-counting system (Dubner, 1963; see Thorp, *Beat the Dealer*, rev.
-  ed.) — a well-known technique from the card-counting literature, used
+  ed.), a well-known technique from the card-counting literature, used
   here only as a feature for the RL agent, not as a claim of originality
   for the counting system itself.
 - Double DQN's decoupled action-selection/evaluation target is from van
   Hasselt, Guez, and Silver, *Deep Reinforcement Learning with Double
-  Q-learning*, AAAI, 2016 — implemented from scratch here as an optional
+  Q-learning*, AAAI, 2016, implemented from scratch here as an optional
   mode of our own `DQNAgent`, not via an existing library.
 - Doubling down (the proposal's action-space stretch goal) is standard
   casino Blackjack rules; its implementation in
